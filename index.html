@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Read My Lips Duo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f0f9ff;
+            background-image: 
+                radial-gradient(#bae6fd 2px, transparent 2px),
+                radial-gradient(#bae6fd 2px, transparent 2px);
+            background-size: 32px 32px;
+            background-position: 0 0, 16px 16px;
+        }
+
+        .bubble-card {
+            background: white;
+            border-radius: 2rem;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .bubble-btn {
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border-bottom-width: 6px;
+            border-color: rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .bubble-btn:active {
+            transform: translateY(4px);
+            border-bottom-width: 2px;
+            margin-bottom: 4px; 
+        }
+
+        .word-anim {
+            animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Screens */
+        .screen {
+            display: none;
+            width: 100%;
+            max-width: 42rem; /* max-w-2xl */
+            flex-direction: column;
+            align-items: center;
+            gap: 1.5rem;
+        }
+        
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 16px;
+            position: fixed;
+            z-index: 50;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 17px;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 text-slate-800">
+
+    <!-- Decorative Elements -->
+    <div class="fixed top-0 left-0 w-full h-2 bg-gradient-to-r from-red-500 via-green-500 to-red-500 z-50"></div>
+
+    <!-- MAIN MENU SCREEN -->
+    <div id="menu-screen" class="screen active">
+        <div class="text-center space-y-2 mb-4">
+            <span class="text-5xl">🎄</span>
+            <h1 class="text-5xl font-bold text-red-500 tracking-wide drop-shadow-sm">Read My Lips</h1>
+            <p class="text-slate-500 text-xl">Select a Game Mode</p>
+        </div>
+
+        <button onclick="startGame('classic')" class="bubble-btn w-full bg-white hover:bg-slate-50 text-slate-800 p-8 rounded-3xl flex flex-row items-center gap-6 group border-4 border-slate-100">
+            <div class="bg-teal-100 p-4 rounded-full text-4xl">👄</div>
+            <div class="text-left flex-1">
+                <span class="block font-bold text-2xl text-teal-600">Classic Mode</span>
+                <span class="text-slate-500">Read my lips! Guess the word or phrase.</span>
+            </div>
+            <span class="text-3xl text-slate-300 group-hover:translate-x-2 transition-transform">→</span>
+        </button>
+
+        <button onclick="startGame('qna')" class="bubble-btn w-full bg-white hover:bg-slate-50 text-slate-800 p-8 rounded-3xl flex flex-row items-center gap-6 group border-4 border-slate-100">
+            <div class="bg-purple-100 p-4 rounded-full text-4xl">❓</div>
+            <div class="text-left flex-1">
+                <span class="block font-bold text-2xl text-purple-600">Q&A Mode</span>
+                <span class="text-slate-500">Read the question, then shout the answer!</span>
+            </div>
+            <span class="text-3xl text-slate-300 group-hover:translate-x-2 transition-transform">→</span>
+        </button>
+    </div>
+
+
+    <!-- GAMEPLAY SCREEN -->
+    <div id="game-screen" class="screen">
+        
+        <!-- Header with Back Button -->
+        <div class="w-full flex items-center justify-between mb-2">
+            <button onclick="goHome()" class="text-slate-400 hover:text-slate-600 font-bold flex items-center gap-2 transition-colors">
+                <span>←</span> Menu
+            </button>
+            <h2 id="mode-title" class="font-bold text-xl text-slate-400 uppercase tracking-widest">Classic Mode</h2>
+            <div class="w-16"></div> <!-- Spacer for centering -->
+        </div>
+
+        <!-- Game Display Card -->
+        <div id="game-card" class="bubble-card w-full p-8 md:p-12 text-center min-h-[320px] flex flex-col items-center justify-center border-4 border-slate-100 relative overflow-hidden">
+            <!-- Background Decoration inside card -->
+            <div class="absolute -right-8 -top-8 text-9xl opacity-5 select-none">❄️</div>
+            <div class="absolute -left-8 -bottom-8 text-9xl opacity-5 select-none">🎁</div>
+
+            <!-- Initial State Text -->
+            <div id="welcome-text" class="space-y-4">
+                <p class="text-3xl font-semibold text-slate-300">Tap a button to start!</p>
+            </div>
+
+            <!-- Word Display (Hidden initially) -->
+            <div id="word-container" class="hidden flex-col items-center gap-4 w-full h-full justify-center">
+                <div id="category-badge" class="px-4 py-1 rounded-full text-sm font-bold bg-slate-100 text-slate-500 uppercase tracking-wider">
+                    Category
+                </div>
+                
+                <h2 id="word-display" class="text-4xl md:text-5xl font-bold text-slate-800 leading-tight break-words w-full my-2">
+                    Word Goes Here
+                </h2>
+
+                <!-- Answer Section (For Q&A Mode) -->
+                <div id="answer-display" class="hidden mt-4 pt-4 border-t-2 border-slate-100 w-full max-w-md">
+                    <p class="text-sm text-slate-400 font-bold uppercase mb-1">Answer</p>
+                    <p id="answer-text" class="text-xl text-slate-600 font-medium">The Answer</p>
+                </div>
+
+                <div id="remaining-badge" class="mt-auto pt-6 text-slate-300 text-xs font-bold uppercase tracking-widest">
+                    Cards left: <span id="count-display">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Random Roll Buttons -->
+        <div class="grid grid-cols-2 gap-3 w-full">
+            <button onclick="randomRoll('kids')" class="bubble-btn bg-cyan-500 hover:bg-cyan-600 text-white p-4 rounded-2xl flex flex-col items-center justify-center gap-1 group">
+                <span class="text-2xl group-hover:scale-110 transition-transform">🐣</span>
+                <span class="font-bold text-xl">Kids Roll</span>
+                <span class="text-xs opacity-90">Easier Levels</span>
+            </button>
+            <button onclick="randomRoll('adults')" class="bubble-btn bg-purple-500 hover:bg-purple-600 text-white p-4 rounded-2xl flex flex-col items-center justify-center gap-1 group">
+                <span class="text-2xl group-hover:scale-110 transition-transform">🎓</span>
+                <span class="font-bold text-xl">Adults Roll</span>
+                <span class="text-xs opacity-90">Harder Levels</span>
+            </button>
+        </div>
+
+        <!-- Specific Level Controls -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 w-full">
+            <button onclick="drawCard('level1')" class="bubble-btn bg-teal-400 hover:bg-teal-500 text-white p-3 rounded-2xl flex flex-col items-center gap-1 group">
+                <span class="font-bold text-lg">Level 1</span>
+            </button>
+            
+            <button onclick="drawCard('level2')" class="bubble-btn bg-indigo-400 hover:bg-indigo-500 text-white p-3 rounded-2xl flex flex-col items-center gap-1 group">
+                <span class="font-bold text-lg">Level 2</span>
+            </button>
+            
+            <button onclick="drawCard('level3')" class="bubble-btn bg-orange-400 hover:bg-orange-500 text-white p-3 rounded-2xl flex flex-col items-center gap-1 group">
+                <span class="font-bold text-lg">Level 3</span>
+            </button>
+            
+            <button onclick="drawCard('level4')" class="bubble-btn bg-rose-500 hover:bg-rose-600 text-white p-3 rounded-2xl flex flex-col items-center gap-1 group">
+                <span class="font-bold text-lg">Level 4</span>
+            </button>
+        </div>
+
+        <!-- Footer Actions -->
+        <button onclick="resetCurrentDeck()" class="text-slate-400 font-semibold hover:text-red-500 transition-colors py-2 flex items-center gap-2 text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Used Cards
+        </button>
+
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast">Cards reshuffled!</div>
+
+    <script>
+        // ==========================================
+        // DATA: CLASSIC MODE (Phrases/Words)
+        // ==========================================
+        const classicData = {
+            level1: [
+                // CUSTOM FAMILY ADDITIONS
+                "Roblox", "Dandys World", "Blippi", "YouTube", "Henry Danger", "Danger Force", "Cory Carson", "iPad", "Milkshake", "Matilda", "Paddington", "Pizza", "Ravioli", "Macbook", "Home Alone", "Nativity", "Airpods", "Apple Pencil",
+                
+                // EXISTING
+                "Dog", "Cat", "Cow", "Pig", "Duck", "Sheep", "Horse", "Fish", "Bird", "Bear", "Lion", "Tiger", "Zebra", "Monkey", "Rabbit", "Mouse", "Snake", "Frog", "Shark", "Whale", "Dolphin", "Panda", "Koala", "Fox", "Wolf", "Deer", "Goat", "Chicken", "Turkey", "Goose", "Eagle", "Owl", "Bat", "Bee", "Ant", "Fly", "Worm", "Spider", "Crab", "Seal", "Camel", "Llama", "Donkey", "Pony", "Kitten", "Puppy", "Lamb", "Calf", "Foal", "Cub", "Apple", "Banana", "Orange", "Grape", "Lemon", "Lime", "Pear", "Peach", "Plum", "Berry", "Melon", "Kiwi", "Mango", "Carrot", "Potato", "Pea", "Corn", "Bean", "Onion", "Tomato", "Salad", "Bread", "Toast", "Butter", "Cheese", "Egg", "Milk", "Juice", "Water", "Tea", "Cake", "Pie", "Biscuit", "Sweets", "Choc", "Ice", "Cream", "Soup", "Pizza", "Pasta", "Rice", "Meat", "Fish", "Chip", "Burger", "Bun", "Jam", "Honey", "Salt", "Pepper", "Sauce", "Sugar", "Flour", "Nut", "Crisp", "Table", "Chair", "Bed", "Sofa", "Rug", "Lamp", "Door", "Window", "Wall", "Floor", "Roof", "Room", "Bath", "Sink", "Tap", "Toilet", "Soap", "Towel", "Brush", "Comb", "Tooth", "Paste", "Mug", "Cup", "Plate", "Bowl", "Knife", "Fork", "Spoon", "Pan", "Pot", "Oven", "Fridge", "Bin", "Bag", "Box", "Clock", "Watch", "Phone", "TV", "Radio", "Book", "Pen", "Paper", "Key", "Lock", "Toy", "Doll", "Ball", "Game", "Head", "Hair", "Face", "Eye", "Ear", "Nose", "Mouth", "Lip", "Tooth", "Tongue", "Chin", "Cheek", "Neck", "Arm", "Hand", "Finger", "Thumb", "Nail", "Leg", "Knee", "Foot", "Toe", "Body", "Back", "Bone", "Skin", "Heart", "Hat", "Cap", "Coat", "Scarf", "Glove", "Sock", "Shoe", "Boot", "Shirt", "Top", "Vest", "Pants", "Jean", "Dress", "Skirt", "Short", "Suit", "Tie", "Belt", "Bag", "Ring", "Glasses", "Pajamas", "Sun", "Moon", "Star", "Sky", "Cloud", "Rain", "Snow", "Wind", "Storm", "Fog", "Hot", "Cold", "Warm", "Cool", "Day", "Night", "Light", "Dark", "Tree", "Leaf", "Grass", "Flower", "Rose", "Plant", "Bush", "Wood", "Forest", "Hill", "Mount", "River", "Lake", "Sea", "Sand", "Beach", "Rock", "Stone", "Dirt", "Mud", "Fire", "Ice", "Air", "Water", "Spring", "Summer", "Autumn", "Winter", "House", "Home", "School", "Shop", "Park", "Zoo", "Farm", "Work", "Town", "City", "Road", "Street", "Path", "Way", "Car", "Bus", "Van", "Truck", "Bike", "Train", "Tram", "Plane", "Boat", "Ship", "Taxi", "Wheel", "Tire", "Seat", "Map", "Ticket", "Santa", "Elf", "Reindeer", "Sleigh", "Present", "Gift", "Card", "Tree", "Star", "Light", "Bell", "Candle", "Angel", "Stable", "Baby", "Mary", "Joseph", "King", "Shepherd", "Sheep", "Donkey", "Star", "Gold", "Snowman", "Carrot", "Scarf", "Hat", "Gloves", "Boots", "Coat", "Cold", "Ice", "Snow", "Flake", "Sled", "Toy", "Doll", "Bear", "Game", "Ball", "Bike", "Book", "Sweet", "Treat", "Nut", "Holly", "Ivy", "Robin", "Pudding", "Turkey", "Cracker", "Party", "Run", "Jump", "Walk", "Sit", "Stand", "Sleep", "Wake", "Eat", "Drink", "Cook", "Wash", "Clean", "Brush", "Comb", "Dress", "Wear", "Read", "Write", "Draw", "Paint", "Sing", "Dance", "Play", "Kick", "Throw", "Catch", "Hit", "Miss", "Win", "Lose", "Cry", "Laugh", "Smile", "Frown", "Shout", "Talk", "Speak", "Say", "Tell", "Ask", "Look", "See", "Watch", "Hear", "Listen", "Smell", "Taste", "Touch", "Feel", "Hold", "Mum", "Dad", "Sister", "Brother", "Nan", "Grandad", "Baby", "Boy", "Girl", "Man", "Woman", "Lady", "King", "Queen", "Prince", "Friend", "Teacher", "Doctor", "Nurse", "Police", "Cook", "Farmer", "Driver", "Pilot", "Artist", "Singer", "Player", "Child", "Person", "Guest", "Pencil", "Rubber", "Ruler", "Glue", "Desk", "Board", "Chalk", "Paint", "Brush", "Computer", "Laptop", "Mouse", "Screen", "Tablet", "Camera", "Photo", "Video", "Music", "Song", "Band", "Drum", "Guitar", "Piano", "Flute", "Horn", "Flag", "Balloon", "Kite", "Rope", "String", "Wire", "Pipe", "Tube", "Brick", "Block", "Stick", "Log", "Gate", "Fence", "Garden", "Shed", "Garage", "Roof", "Stairs", "Lift", "Floor", "Wall", "Ceiling", "Corner", "Edge", "Middle", "Top", "Bottom", "Side", "Front", "Back", "Inside", "Outside", "Here", "There", "Where", "When", "Why", "Who", "What", "Yes", "No", "Hello", "Bye", "Please", "Thanks", "Sorry", "Good", "Bad", "Happy", "Sad", "Big", "Small", "Tall", "Short", "Fat", "Thin", "Fast", "Slow", "Hard", "Soft", "Rough", "Smooth", "Wet", "Dry", "Clean", "Dirty", "New", "Old", "Young", "Hot", "Cold", "Red", "Blue", "Green", "Pink"
+            ],
+            level2: [
+                // CUSTOM FAMILY ADDITIONS
+                "Lucozade", "Walkie Talkie", "Arsenal", "Paramount Plus", "Netflix", "Outsmarted", "Articulate", "Aylesbury", "London", "Plymouth",
+            
+                // EXISTING
+                "Cup of tea", "Piece of cake", "Easy peasy", "Break a leg", "Good as gold", "Sleep tight", "Safe and sound", "Upside down", "Inside out", "Back to front", "Top to bottom", "Side by side", "Hand in hand", "Face to face", "Eye to eye", "Heart to heart", "Step by step", "One by one", "Day by day", "Bit by bit", "Little by little", "Time flies", "Money talks", "Love is blind", "Live and learn", "Wait and see", "Kiss and tell", "Forgive and forget", "Give and take", "Touch and go", "Hit and miss", "Pros and cons", "Odds and ends", "Bits and bobs", "Peace and quiet", "Loud and clear", "Sick and tired", "Short and sweet", "High and low", "Far and wide", "Near and far", "Now and then", "Here and there", "To and fro", "Back and forth", "In and out", "On and off", "Up and down", "Left and right", "Right and wrong", "Fish and Chips", "Full English Breakfast", "Sunday Roast", "Bangers and Mash", "Toad in the Hole", "Shepherd's Pie", "Cottage Pie", "Roast Beef", "Yorkshire Pudding", "Baked Beans", "Beans on Toast", "Cheese on Toast", "Egg and Chips", "Sausage Roll", "Pork Pie", "Scotch Egg", "Cornish Pasty", "Ploughman's Lunch", "Afternoon Tea", "Cream Tea", "Scone and Jam", "Victoria Sponge", "Sticky Toffee Pudding", "Spotted Dick", "Custard Tart", "Apple Crumble", "Rhubarb Crumble", "Trifle", "Eton Mess", "Christmas Pudding", "Mince Pie", "Hot Cross Bun", "Crumpet", "Muffin", "Pancake", "Waffle", "Ice Cream Cone", "Chocolate Bar", "Packet of Crisps", "Can of Pop", "Glass of Milk", "Cup of Coffee", "Pot of Tea", "Jug of Water", "Bottle of Wine", "Pint of Beer", "Orange Juice", "Apple Juice", "Lemonade", "Milkshake", "Train Station", "Bus Stop", "Taxi Rank", "Airport", "Car Park", "Petrol Station", "High Street", "Post Office", "Police Station", "Fire Station", "Hospital", "Doctor's Surgery", "Dentist", "Library", "School", "College", "University", "Cinema", "Theatre", "Museum", "Art Gallery", "Swimming Pool", "Leisure Centre", "Gym", "Park", "Playground", "Zoo", "Farm", "Beach", "Seaside", "Holiday", "Hotel", "Camping", "Caravan", "Tent", "Sleeping Bag", "Suitcase", "Passport", "Ticket", "Luggage", "Backpack", "Map", "Guide Book", "Camera", "Postcard", "Souvenir", "Sightseeing", "Tour Bus", "Double Decker Bus", "Black Cab", "Living Room", "Dining Room", "Kitchen", "Bedroom", "Bathroom", "Toilet", "Hallway", "Stairs", "Landing", "Attic", "Loft", "Cellar", "Basement", "Garage", "Garden", "Shed", "Greenhouse", "Patio", "Balcony", "Front Door", "Back Door", "Window Sill", "Curtains", "Blinds", "Carpet", "Rug", "Cushion", "Sofa", "Armchair", "Coffee Table", "TV Stand", "Bookshelf", "Wardrobe", "Chest of Drawers", "Bedside Table", "Dressing Table", "Mirror", "Lamp", "Light Switch", "Plug Socket", "Radiator", "Fireplace", "Washing Machine", "Tumble Dryer", "Dishwasher", "Fridge Freezer", "Microwave", "Kettle", "Toaster", "Ironing Board", "Playing Football", "Playing Cricket", "Playing Rugby", "Playing Tennis", "Playing Golf", "Swimming", "Running", "Cycling", "Walking", "Hiking", "Reading", "Writing", "Drawing", "Painting", "Singing", "Dancing", "Listening to Music", "Watching TV", "Playing Games", "Video Games", "Computer Games", "Board Games", "Card Games", "Doing Puzzles", "Gardening", "Cooking", "Baking", "Knitting", "Sewing", "Fishing", "Shopping", "Travelling", "Photography", "Camping", "Bird Watching", "Star Gazing", "Collecting Stamps", "Building Models", "Flying a Kite", "Riding a Bike", "Skateboarding", "Roller Skating", "Ice Skating", "Skiing", "Snowboarding", "Surfing", "Sailing", "Canoeing", "Climbing", "Horse Riding", "Sunny Day", "Rainy Day", "Cloudy Day", "Windy Day", "Snowy Day", "Stormy Night", "Thunder and Lightning", "Heavy Rain", "Light Shower", "Strong Wind", "Thick Fog", "Bright Sun", "Full Moon", "New Moon", "Shooting Star", "Blue Sky", "Grey Sky", "Green Grass", "Red Flower", "Yellow Sun", "White Cloud", "Black Night", "Rainbow", "Sunrise", "Sunset", "Morning Dew", "Frosty Morning", "Icy Road", "Deep Snow", "Fallen Leaves", "Spring Flowers", "Summer Heat", "Autumn Leaves", "Winter Cold", "Birds Singing", "Dogs Barking", "Cats Meowing", "Cows Mooing", "Sheep Baaing", "Ducks Quacking", "Hens Clucking", "Pigs Oinking", "Horses Neighing", "Lions Roaring", "Wolves Howling", "Owls Hooting", "Bees Buzzing", "Flies Buzzing", "Wind Blowing", "Rain Falling", "Doing Homework", "Taking a Test", "Reading a Book", "Writing a Story", "Drawing a Picture", "Painting a Picture", "Singing a Song", "Playing a Game", "Eating Lunch", "Drinking Water", "Going to School", "Coming Home", "Teacher's Pet", "Class Clown", "Top of the Class", "Bottom of the Class", "School Uniform", "PE Kit", "School Bag", "Lunch Box", "Pencil Case", "Exercise Book", "Text Book", "White Board", "Chalk Board", "Computer Room", "Science Lab", "Art Room", "Music Room", "School Hall", "Playground", "Football Pitch", "Head Teacher", "Deputy Head", "Caretaker", "Dinner Lady", "Office Worker", "Shop Assistant", "Factory Worker", "Bus Driver", "Taxi Driver", "Lorry Driver", "Train Driver", "Pilot", "Doctor", "Nurse", "Dentist", "Vet", "Police Officer", "Fire Fighter", "Merry Christmas", "Happy Christmas", "Father Christmas", "Santa's Grotto", "Reindeer Sleigh", "Christmas Tree", "Decorating the Tree", "Hanging the Stocking", "Wrapping Presents", "Opening Presents", "Writing Cards", "Sending Cards", "Christmas Dinner", "Roast Turkey", "Brussels Sprouts", "Pigs in Blankets", "Christmas Pudding", "Mince Pies", "Brandy Butter", "Christmas Cake", "Yule Log", "Christmas Cracker", "Party Hat", "Telling Jokes", "Playing Charades", "Singing Carols", "Christmas Eve", "Christmas Day", "Boxing Day", "New Year's Eve", "New Year's Day", "Midnight Chimes", "Auld Lang Syne", "Fireworks Display", "Resolutions", "Winter Walk", "Snowball Fight", "Building a Snowman", "Sledging", "Ice Skating", "Hot Chocolate", "Mulled Wine", "Roasting Chestnuts", "Log Fire", "Warm Jumper", "Woolly Hat", "Thick Scarf", "Gloves and Mittens", "Winter Boots", "Cold Hands", "Harry Potter", "Hogwarts School", "Paddington Bear", "Winnie the Pooh", "Peter Rabbit", "Alice in Wonderland", "Mary Poppins", "James Bond", "Doctor Who", "Sherlock Holmes", "Robin Hood", "King Arthur", "Queen Elizabeth", "Buckingham Palace", "Tower of London", "London Eye", "Big Ben", "Tower Bridge", "Hyde Park", "Oxford Street", "Piccadilly Circus", "Trafalgar Square", "The Shard", "The Gherkin", "Canary Wharf", "River Thames", "Loch Ness Monster", "Stonehenge", "Angel of the North", "Eden Project", "Land's End", "John O'Groats", "White Cliffs of Dover", "Lake District", "Peak District", "Snowdonia", "Brecon Beacons", "Dartmoor", "Exmoor", "New Forest", "Sherwood Forest", "Jurassic Coast", "Giants Causeway", "Blackpool Tower", "Brighton Pier", "Windsor Castle", "Edinburgh Castle", "Cardiff Castle", "Belfast City", "Dublin City"
+            ],
+            level3: [
+                "The Queen's Guards", "Mind the Gap", "It's raining cats and dogs", "Penny for your thoughts", "Barking up the wrong tree", "Beat around the bush", "Bite the bullet", "Break the ice", "Call it a day", "Cost an arm and a leg", "Cut corners", "Don't count your chickens", "Give the benefit of the doubt", "Hit the nail on the head", "Let the cat out of the bag", "Miss the boat", "No pain no gain", "On the ball", "Pull someone's leg", "Speak of the devil", "Take with a pinch of salt", "The best of both worlds", "Time flies when you're having fun", "Under the weather", "You can't judge a book by its cover", "A blessing in disguise", "A dime a dozen", "Better late than never", "Bite off more than you can chew", "Easy does it", "Get your act together", "Good things come to those who wait", "Hang in there", "Ignorance is bliss", "It takes two to tango", "Jump on the bandwagon", "Leave no stone unturned", "Make a long story short", "No use crying over spilled milk", "Once in a blue moon", "Save it for a rainy day", "Slow and steady wins the race", "The early bird catches the worm", "Throw caution to the wind", "Two heads are better than one", "Waste not want not", "We'll cross that bridge when we come to it", "Wrap your head around it", "Your guess is as good as mine", "Action speaks louder than words", "Vacuum the carpet", "Empty the dishwasher", "Taking out the rubbish", "Changing the duvet cover", "Ironing a shirt", "Mowing the lawn", "Weeding the garden", "Washing the car", "Cleaning the windows", "Painting the fence", "Walking the dog in the rain", "Waiting for a bus", "Stuck in traffic", "Queueing at the post office", "Shopping at the supermarket", "Cooking a Sunday roast", "Baking a birthday cake", "Wrapping Christmas presents", "Decorating the Christmas tree", "Writing a letter to Santa", "Singing Christmas carols", "Watching the Queen's speech", "Pulling a Christmas cracker", "Eating too much chocolate", "Falling asleep on the sofa", "Watching a scary movie", "Reading a long book", "Learning to drive", "Taking an exam", "Going to the dentist", "Getting a haircut", "Buying new shoes", "Looking for lost keys", "Answering the phone", "Charging the battery", "Connecting to the internet", "Downloading a file", "Updating the software", "Restarting the computer", "Sending an email", "Posting a letter", "Booking a holiday", "Packing a suitcase", "Catching a flight", "Staying in a hotel", "Swimming in the sea", "Building a sandcastle", "Eating an ice cream", "Getting a sunburn", "Having a picnic"
+            ],
+            level4: [] // CLEARED FOR CLASSIC MODE
+        };
+
+        // ==========================================
+        // DATA: Q&A MODE (Question -> Answer)
+        // ==========================================
+        const qnaData = {
+            level1: [
+                {q: "What colour is a banana?", a: "Yellow"},
+                {q: "What does a dog say?", a: "Woof / Bark"},
+                {q: "How many legs does a cat have?", a: "Four"},
+                {q: "What do you use to brush your teeth?", a: "Toothbrush"},
+                {q: "Who brings presents at Christmas?", a: "Santa Claus"},
+                {q: "What comes out of a cloud?", a: "Rain / Snow"},
+                {q: "What colour is grass?", a: "Green"},
+                {q: "What do you wear on your feet?", a: "Shoes / Socks"},
+                {q: "What sound does a cow make?", a: "Moo"},
+                {q: "Is fire hot or cold?", a: "Hot"},
+                {q: "What do fish swim in?", a: "Water"},
+                {q: "What shape is a football?", a: "Round / Sphere"},
+                {q: "Do birds fly or swim?", a: "Fly"},
+                {q: "What do you do with a book?", a: "Read it"},
+                {q: "What is the opposite of up?", a: "Down"},
+                {q: "What colour is the sky?", a: "Blue"},
+                {q: "How many fingers do you have?", a: "Ten"},
+                {q: "What do you sleep in?", a: "Bed"},
+                {q: "Who lives in a hive and makes honey?", a: "Bees"},
+                {q: "What is frozen water called?", a: "Ice"},
+                {q: "What do you use to cut paper?", a: "Scissors"},
+                {q: "What animal has a long trunk?", a: "Elephant"},
+                {q: "What do you wear on your head?", a: "Hat"},
+                {q: "What meal do you eat in the morning?", a: "Breakfast"},
+                {q: "What is Santa's nose colour?", a: "Red"},
+                {q: "What colour is snow?", a: "White"},
+                {q: "Where does a fish live?", a: "Water / Sea"},
+                {q: "What do you drive?", a: "Car"},
+                {q: "What shines in the sky during the day?", a: "The Sun"},
+                {q: "What do you hear with?", a: "Ears"},
+                // NEW ADDITIONS L1
+                {q: "What colour is a strawberry?", a: "Red"},
+                {q: "What do you use to make a call?", a: "Telephone"},
+                {q: "How many wheels does a bicycle have?", a: "Two"},
+                {q: "What does a chicken lay?", a: "Eggs"},
+                {q: "Which Disney princess has a glass slipper?", a: "Cinderella"},
+                {q: "What colour are the stars?", a: "White / Yellow"},
+                {q: "What season is it when it snows?", a: "Winter"},
+                {q: "What does a cat drink?", a: "Milk / Water"},
+                {q: "What do you write with?", a: "Pencil / Pen"},
+                {q: "What do you open to go into a room?", a: "Door"}
+            ],
+            level2: [
+                {q: "What is the capital of England?", a: "London"},
+                {q: "How many days are in a week?", a: "Seven"},
+                {q: "Which month is Christmas in?", a: "December"},
+                {q: "What do caterpillars turn into?", a: "Butterflies"},
+                {q: "What do you put in a toaster?", a: "Bread"},
+                {q: "Who is Harry Potter's best friend?", a: "Ron / Hermione"},
+                {q: "What is the name of our planet?", a: "Earth"},
+                {q: "What is 10 plus 10?", a: "20"},
+                {q: "What do you use to eat soup?", a: "Spoon"},
+                {q: "Which animal is the King of the Jungle?", a: "Lion"},
+                {q: "What colour are London buses?", a: "Red"},
+                {q: "What is the opposite of day?", a: "Night"},
+                {q: "What is water called when it boils?", a: "Steam"},
+                {q: "How many months are in a year?", a: "Twelve"},
+                {q: "What is a baby dog called?", a: "Puppy"},
+                {q: "Who wrote Romeo and Juliet?", a: "Shakespeare"},
+                {q: "What do you use to unlock a door?", a: "Key"},
+                {q: "What is the Queen's home called?", a: "Buckingham Palace"},
+                {q: "What colour is the middle traffic light?", a: "Amber / Orange"},
+                {q: "Where do you go to see a film?", a: "Cinema"},
+                {q: "What is the fastest land animal?", a: "Cheetah"},
+                {q: "What do you use to dry your hair?", a: "Hairdryer / Towel"},
+                {q: "Who stole Christmas?", a: "The Grinch"},
+                {q: "What is the day after Friday?", a: "Saturday"},
+                {q: "What animal has a long neck?", a: "Giraffe"},
+                {q: "What falls from the sky in winter?", a: "Snow"},
+                {q: "Which season comes after Summer?", a: "Autumn"},
+                {q: "What has hands but cannot clap?", a: "A Clock"},
+                {q: "What goes up but never comes down?", a: "Your Age"},
+                {q: "Where does the Prime Minister live?", a: "10 Downing Street"},
+                // NEW ADDITIONS L2
+                {q: "Who is Mario's brother?", a: "Luigi"},
+                {q: "What city is the Eiffel Tower in?", a: "Paris"},
+                {q: "What do bees make?", a: "Honey"},
+                {q: "How many hours in a day?", a: "24"},
+                {q: "What connects a muscle to a bone?", a: "Tendon"},
+                {q: "What is the main ingredient in chocolate?", a: "Cocoa"},
+                {q: "Which planet has rings?", a: "Saturn"},
+                {q: "What is the name of the toy cowboy in Toy Story?", a: "Woody"},
+                {q: "What kind of animal is Peppa?", a: "Pig"},
+                {q: "Which part of the body pumps blood?", a: "Heart"}
+            ],
+            level3: [
+                {q: "Which planet is closest to the sun?", a: "Mercury"},
+                {q: "How many players are in a football team?", a: "Eleven"},
+                {q: "What is the chemical symbol for water?", a: "H2O"},
+                {q: "Who painted the Mona Lisa?", a: "Leonardo da Vinci"},
+                {q: "What is the tallest mountain in the world?", a: "Everest"},
+                {q: "Which country is Paris in?", a: "France"},
+                {q: "How many sides does a hexagon have?", a: "Six"},
+                {q: "Who was the first man on the moon?", a: "Neil Armstrong"},
+                {q: "What is the currency of the USA?", a: "Dollar"},
+                {q: "Which bird cannot fly but swims well?", a: "Penguin"},
+                {q: "What is the largest ocean?", a: "Pacific"},
+                {q: "What year did World War 2 end?", a: "1945"},
+                {q: "What is the hardest natural substance?", a: "Diamond"},
+                {q: "Who is the patron saint of England?", a: "St George"},
+                {q: "Which fruit has seeds on the outside?", a: "Strawberry"},
+                {q: "What is the capital of Scotland?", a: "Edinburgh"},
+                {q: "What is a group of lions called?", a: "A Pride"},
+                {q: "How many zeros are in a million?", a: "Six"},
+                {q: "What measures temperature?", a: "Thermometer"},
+                {q: "Which planet is known as the Red Planet?", a: "Mars"},
+                // NEW ADDITIONS L3
+                {q: "What is the largest planet in our solar system?", a: "Jupiter"},
+                {q: "How many bones are in an adult human body?", a: "206"},
+                {q: "Who wrote 'The Hobbit'?", a: "J.R.R. Tolkien"},
+                {q: "What is the capital of Japan?", a: "Tokyo"},
+                {q: "What is the fastest swimming fish?", a: "Sailfish"},
+                {q: "Which gas do plants absorb from the air?", a: "Carbon Dioxide"},
+                {q: "How many keys are on a standard piano?", a: "88"},
+                {q: "What is the national flower of England?", a: "Rose"},
+                {q: "Which famous ship sank in 1912?", a: "Titanic"},
+                {q: "What is the study of stars and planets called?", a: "Astronomy"}
+            ],
+            level4: [
+                {q: "What is the square root of 144?", a: "12"},
+                {q: "Spell the word 'Christmas' backwards.", a: "S-A-M-T-S-I-R-H-C"},
+                {q: "What is the capital of Australia?", a: "Canberra"},
+                {q: "Who wrote 'A Christmas Carol'?", a: "Charles Dickens"},
+                {q: "What is the boiling point of water?", a: "100 degrees Celsius"},
+                {q: "How many wives did Henry VIII have?", a: "Six"},
+                {q: "What is the longest river in the world?", a: "Nile (or Amazon)"},
+                {q: "What does the 'www' in a website stand for?", a: "World Wide Web"},
+                {q: "Who discovered gravity using an apple?", a: "Isaac Newton"},
+                {q: "Which element has the symbol 'Au'?", a: "Gold"}
+            ]
+        };
+
+        // ==========================================
+        // GAME LOGIC
+        // ==========================================
+        
+        // Tracking sessions independently
+        let sessionClassic = JSON.parse(JSON.stringify(classicData));
+        let sessionQnA = JSON.parse(JSON.stringify(qnaData));
+        
+        let currentMode = 'classic'; // 'classic' or 'qna'
+
+        // DOM Elements
+        const menuScreen = document.getElementById('menu-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const modeTitle = document.getElementById('mode-title');
+        
+        const welcomeText = document.getElementById('welcome-text');
+        const wordContainer = document.getElementById('word-container');
+        
+        const wordDisplay = document.getElementById('word-display');
+        const answerDisplay = document.getElementById('answer-display');
+        const answerText = document.getElementById('answer-text');
+        
+        const categoryBadge = document.getElementById('category-badge');
+        const countDisplay = document.getElementById('count-display');
+        const toast = document.getElementById('toast');
+
+        // Color maps
+        const levelColors = {
+            'level1': 'text-teal-500 bg-teal-50',
+            'level2': 'text-indigo-500 bg-indigo-50',
+            'level3': 'text-orange-500 bg-orange-50',
+            'level4': 'text-rose-500 bg-rose-50'
+        };
+
+        const levelNames = {
+            'level1': 'Level 1',
+            'level2': 'Level 2',
+            'level3': 'Level 3',
+            'level4': 'Level 4'
+        };
+
+        // --- NAVIGATION ---
+
+        function startGame(mode) {
+            currentMode = mode;
+            
+            // Switch Screens
+            menuScreen.classList.remove('active');
+            gameScreen.classList.add('active');
+
+            // Setup UI based on mode
+            welcomeText.style.display = 'block';
+            wordContainer.style.display = 'none';
+
+            if (mode === 'classic') {
+                modeTitle.innerText = "Classic Mode";
+                answerDisplay.classList.add('hidden'); // Ensure hidden
+            } else {
+                modeTitle.innerText = "Q&A Mode";
+                // We don't unhide answerDisplay here, we do it when drawing card
+            }
+        }
+
+        function goHome() {
+            gameScreen.classList.remove('active');
+            menuScreen.classList.add('active');
+        }
+
+        // --- GAMEPLAY ---
+
+        function randomRoll(type) {
+            const r = Math.random(); 
+            let level = 'level1';
+
+            if (type === 'kids') {
+                // Kids: 65% Level 1, 35% Level 2
+                if (r < 0.65) {
+                    level = 'level1';
+                } else {
+                    level = 'level2';
+                }
+            } else if (type === 'adults') {
+                // Adults: 35% Level 1, 50% Level 2, 15% Level 3
+                if (r < 0.35) {
+                    level = 'level1';
+                } else if (r < 0.85) { // 0.35 + 0.50 = 0.85
+                    level = 'level2';
+                } else {
+                    level = 'level3';
+                }
+            }
+            
+            drawCard(level);
+        }
+
+        function drawCard(level) {
+            // Determine which dataset to use
+            const session = (currentMode === 'classic') ? sessionClassic : sessionQnA;
+            const list = session[level];
+            
+            // UI Transition
+            welcomeText.style.display = 'none';
+            wordContainer.style.display = 'flex';
+            
+            // Reset Animation
+            wordDisplay.classList.remove('word-anim');
+            void wordDisplay.offsetWidth; // Trigger reflow
+            wordDisplay.classList.add('word-anim');
+
+            // Check if empty or undefined (e.g. classic level 4)
+            if (!list || list.length === 0) {
+                wordDisplay.innerText = "All Done!";
+                wordDisplay.classList.add('text-slate-300');
+                categoryBadge.innerText = "Completed";
+                categoryBadge.className = "px-4 py-1 rounded-full text-sm font-bold bg-slate-200 text-slate-400";
+                countDisplay.innerText = "0";
+                answerDisplay.classList.add('hidden');
+                return;
+            }
+
+            // Pick random item
+            const randomIndex = Math.floor(Math.random() * list.length);
+            const item = list[randomIndex];
+            
+            // Remove from array
+            list.splice(randomIndex, 1);
+
+            // Update UI
+            wordDisplay.classList.remove('text-slate-300');
+            categoryBadge.innerText = levelNames[level];
+            categoryBadge.className = `px-4 py-1 rounded-full text-sm font-bold uppercase tracking-wider ${levelColors[level]}`;
+            countDisplay.innerText = list.length;
+
+            if (currentMode === 'classic') {
+                // Item is just a string
+                wordDisplay.innerText = item;
+                answerDisplay.classList.add('hidden');
+            } else {
+                // Item is object {q, a}
+                wordDisplay.innerText = item.q;
+                answerText.innerText = item.a;
+                answerDisplay.classList.remove('hidden');
+            }
+        }
+
+        function resetCurrentDeck() {
+            if (currentMode === 'classic') {
+                sessionClassic = JSON.parse(JSON.stringify(classicData));
+            } else {
+                sessionQnA = JSON.parse(JSON.stringify(qnaData));
+            }
+            
+            // Reset UI View
+            welcomeText.style.display = 'block';
+            wordContainer.style.display = 'none';
+
+            // Show Toast
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+    </script>
+</body>
+</html>
